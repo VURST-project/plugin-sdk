@@ -19,6 +19,36 @@ namespace Vurst.PluginSdk
         }
         internal static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
+    /// <summary>Unit quaternion rotating the canonical neutral face into upright camera coordinates.
+    /// +X image right, +Y image up, +Z toward camera (right-handed). No world calibration applied.</summary>
+    public readonly struct SensingRotation
+    {
+        public float X { get; }
+        public float Y { get; }
+        public float Z { get; }
+        public float W { get; }
+        public SensingRotation(float x, float y, float z, float w)
+        {
+            var norm = Math.Sqrt((double)x*x + (double)y*y + (double)z*z + (double)w*w);
+            if (double.IsNaN(norm) || double.IsInfinity(norm) || norm < 1e-12)
+                throw new ArgumentException("Rotation must be finite and nonzero.");
+            X = (float)(x/norm); Y = (float)(y/norm); Z = (float)(z/norm); W = (float)(w/norm);
+        }
+        internal bool IsValid => X != 0 || Y != 0 || Z != 0 || W != 0;
+    }
+    /// <summary>Relative gaze cue: +X image right, +Y image up for a frontal neutral head.
+    /// Both components range from -1 to 1; not calibrated eye angle or gaze confidence.</summary>
+    public readonly struct SensingGaze
+    {
+        public float X { get; }
+        public float Y { get; }
+        public SensingGaze(float x, float y)
+        {
+            if (!SensingPoint.Finite(x) || !SensingPoint.Finite(y) || Math.Abs(x)>1 || Math.Abs(y)>1)
+                throw new ArgumentException("Gaze components must be finite and between -1 and 1.");
+            X = x; Y = y;
+        }
+    }
     public enum HandSide { Unknown, Left, Right }
     public sealed class SensedHand
     {
@@ -43,9 +73,17 @@ namespace Vurst.PluginSdk
         public IReadOnlyList<SensingPoint> FaceLandmarks { get; }
         public IReadOnlyDictionary<string, float> Expressions { get; }
         public IReadOnlyList<SensedHand> Hands { get; }
+        public SensingRotation? HeadRotation { get; }
+        public SensingGaze? LeftEyeGaze { get; }
+        public SensingGaze? RightEyeGaze { get; }
         public bool HasFace => FaceLandmarks.Count > 0;
         public SensingFrame(long sequence, double timestampSeconds, IEnumerable<SensingPoint> face,
             IEnumerable<KeyValuePair<string, float>> expressions, IEnumerable<SensedHand> hands)
+            : this(sequence, timestampSeconds, face, expressions, hands, null, null, null) { }
+
+        public SensingFrame(long sequence, double timestampSeconds, IEnumerable<SensingPoint> face,
+            IEnumerable<KeyValuePair<string, float>> expressions, IEnumerable<SensedHand> hands,
+            SensingRotation? headRotation, SensingGaze? leftEyeGaze, SensingGaze? rightEyeGaze)
         {
             if (sequence < 0 || timestampSeconds < 0 || double.IsNaN(timestampSeconds) || double.IsInfinity(timestampSeconds))
                 throw new ArgumentException("Invalid source time or sequence.");
@@ -61,6 +99,11 @@ namespace Vurst.PluginSdk
             var handCopy = new List<SensedHand>(hands ?? Array.Empty<SensedHand>());
             if (handCopy.Exists(hand => hand == null)) throw new ArgumentException("Null hand.");
             if (faceCopy.Count == 0 && scores.Count != 0) throw new ArgumentException("Expressions require a detected face.");
+            if (headRotation.HasValue && !headRotation.Value.IsValid)
+                throw new ArgumentException("Invalid head rotation.");
+            if (faceCopy.Count == 0 && (headRotation.HasValue || leftEyeGaze.HasValue || rightEyeGaze.HasValue))
+                throw new ArgumentException("Face channels require a detected face.");
+            HeadRotation = headRotation; LeftEyeGaze = leftEyeGaze; RightEyeGaze = rightEyeGaze;
             Sequence = sequence; TimestampSeconds = timestampSeconds;
             FaceLandmarks = faceCopy.AsReadOnly();
             Expressions = new ReadOnlyDictionary<string, float>(scores);
