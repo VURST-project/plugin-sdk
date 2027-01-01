@@ -27,5 +27,18 @@ Require(frame.Rgba[0] == 1 && frame.RotationDegrees == 90 && frame.VerticallyMir
     frame.Sequence == 7 && frame.TimestampSeconds == 1.25, "camera immutable frame and metadata");
 try { _ = new CameraFrame(1,1,0,false,0,0,new byte[3]); throw new Exception("bad camera buffer accepted"); }
 catch (ArgumentException) {}
-Console.WriteLine("7 SDK contract checks passed");
+var points = new SensingPoint[21];
+var hand = new SensedHand(HandSide.Left, .8f, points);
+points[0] = new SensingPoint(1, 1, 1);
+var scores = new Dictionary<string,float> { ["jawOpen"] = .5f };
+var sensing = new SensingFrame(7, 1.25, new[] { new SensingPoint(.5f,.5f,0) }, scores, new[]{hand});
+scores["jawOpen"] = 1;
+Require(sensing.HasFace && sensing.Expressions["jawOpen"] == .5f && sensing.Hands[0].Landmarks[0].X == 0, "sensing immutability");
+var empty = new SensingFrame(8,2,null,null,null);
+Require(!empty.HasFace && empty.Hands.Count == 0 && empty.Expressions.Count == 0, "empty detection clears stale tracking");
+try { _ = new SensedHand(HandSide.Right, 1, new SensingPoint[20]); throw new Exception("invalid hand accepted"); }
+catch (ArgumentException) {}
+try { _ = new SensingFrame(0,0,null,new Dictionary<string,float>{{"jawOpen",1}},null); throw new Exception("expression without face accepted"); }
+catch (ArgumentException) {}
+Console.WriteLine("11 SDK contract checks passed");
 static void Require(bool ok,string message) { if(!ok) throw new Exception(message); }

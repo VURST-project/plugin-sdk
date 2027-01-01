@@ -8,3 +8,5 @@ Run contract checks: dotnet run --project Tests~/ContractTests/ContractTests.csp
 MIT. See [LICENSE.md](LICENSE.md).
 
 The camera capability defines reusable device selection and immutable CPU RGBA8 frames, including orientation, sequence and monotonic timestamp.
+
+The sensing capability consumes explicit camera frames and emits immutable face landmarks, provider-named expression scores and 21-point hands. Empty detections are valid; sensing neither opens capture devices nor stores pixels.
