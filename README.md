@@ -10,3 +10,7 @@ MIT. See [LICENSE.md](LICENSE.md).
 The camera capability defines reusable device selection and immutable CPU RGBA8 frames, including orientation, sequence and monotonic timestamp.
 
 The sensing capability consumes explicit camera frames and emits immutable face landmarks, provider-named expression scores and 21-point hands. Empty detections are valid; sensing neither opens capture devices nor stores pixels.
+
+## Optional face orientation and gaze
+
+`SensingFrame.HeadRotation` is a normalized quaternion from the neutral face basis to upright camera space (+X image right, +Y image up, +Z toward the camera), with no world calibration applied. `LeftEyeGaze` and `RightEyeGaze` are independent optional relative gaze cues (anatomical eyes; X right and Y up for a frontal neutral head; values in [-1, 1]). They are not absolute gaze angles or confidence values. A missing channel is null, not zero. No-face frames contain none of these channels. Legacy frame construction is unchanged.

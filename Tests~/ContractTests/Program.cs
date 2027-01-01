@@ -40,5 +40,16 @@ try { _ = new SensedHand(HandSide.Right, 1, new SensingPoint[20]); throw new Exc
 catch (ArgumentException) {}
 try { _ = new SensingFrame(0,0,null,new Dictionary<string,float>{{"jawOpen",1}},null); throw new Exception("expression without face accepted"); }
 catch (ArgumentException) {}
-Console.WriteLine("11 SDK contract checks passed");
+Require(!sensing.HeadRotation.HasValue && !sensing.LeftEyeGaze.HasValue && !sensing.RightEyeGaze.HasValue, "legacy constructor leaves channels absent");
+var rotation = new SensingRotation(0, 0, 0, 2);
+var gaze = new SensingGaze(-.5f, .3f);
+var channels = new SensingFrame(9,3,new[] {new SensingPoint(0,0,0)},null,null,rotation,gaze,null);
+Require(channels.HeadRotation.Value.W == 1 && channels.LeftEyeGaze.Value.X == -.5f && !channels.RightEyeGaze.HasValue, "optional measured channels");
+try { _ = new SensingRotation(0,0,0,0); throw new Exception("zero rotation accepted"); } catch (ArgumentException) {}
+try { _ = new SensingRotation(float.NaN,0,0,1); throw new Exception("nonfinite rotation accepted"); } catch (ArgumentException) {}
+try { _ = new SensingGaze(1.01f,0); throw new Exception("invalid gaze accepted"); } catch (ArgumentException) {}
+try { _ = new SensingFrame(0,0,null,null,null,rotation,null,null); throw new Exception("pose without face accepted"); } catch (ArgumentException) {}
+try { _ = new SensingFrame(0,0,null,null,null,null,gaze,null); throw new Exception("gaze without face accepted"); } catch (ArgumentException) {}
+try { _ = new SensingFrame(0,0,new[]{new SensingPoint(0,0,0)},null,null,default(SensingRotation),null,null); throw new Exception("default rotation accepted"); } catch (ArgumentException) {}
+Console.WriteLine("19 SDK contract checks passed");
 static void Require(bool ok,string message) { if(!ok) throw new Exception(message); }
