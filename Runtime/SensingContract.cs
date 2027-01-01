@@ -64,6 +64,52 @@ namespace Vurst.PluginSdk
             Side = side; Confidence = confidence; Landmarks = copy.AsReadOnly();
         }
     }
+    /// <summary>Canonical anatomical 33-point body indices shared by sensing providers.</summary>
+    public enum BodyLandmark
+    {
+        Nose, LeftEyeInner, LeftEye, LeftEyeOuter, RightEyeInner, RightEye, RightEyeOuter,
+        LeftEar, RightEar, MouthLeft, MouthRight,
+        LeftShoulder, RightShoulder, LeftElbow, RightElbow, LeftWrist, RightWrist,
+        LeftPinky, RightPinky, LeftIndex, RightIndex, LeftThumb, RightThumb,
+        LeftHip, RightHip, LeftKnee, RightKnee, LeftAnkle, RightAnkle,
+        LeftHeel, RightHeel, LeftFootIndex, RightFootIndex
+    }
+
+    /// <summary>Body position with optional visibility/presence probabilities in [0,1].
+    /// A missing probability is unknown, never an assertion that a joint is visible.</summary>
+    public readonly struct SensingBodyPoint
+    {
+        public SensingPoint Point { get; }
+        public float? Visibility { get; }
+        public float? Presence { get; }
+        public SensingBodyPoint(SensingPoint point, float? visibility = null, float? presence = null)
+        {
+            bool Valid(float? value) => !value.HasValue || (SensingPoint.Finite(value.Value) && value.Value >= 0 && value.Value <= 1);
+            if (!Valid(visibility) || !Valid(presence)) throw new ArgumentException("Invalid body landmark confidence.");
+            Point = point; Visibility = visibility; Presence = presence;
+        }
+    }
+
+    /// <summary>One detected body; both landmark sets have 33 entries in BodyLandmark order.
+    /// Image coordinates are normalized upright image-relative X right, Y down, Z provider-relative.
+    /// World coordinates are estimated metric, hip-centered (+X image right, +Y down, +Z away
+    /// from camera); not absolute position, camera extrinsics or ground-truth dimensions.</summary>
+    public sealed class SensedBody
+    {
+        public const int LandmarkCount = 33;
+        public IReadOnlyList<SensingBodyPoint> ImageLandmarks { get; }
+        public IReadOnlyList<SensingBodyPoint> WorldLandmarks { get; }
+        public SensedBody(IEnumerable<SensingBodyPoint> imageLandmarks, IEnumerable<SensingBodyPoint> worldLandmarks)
+        {
+            var image = new List<SensingBodyPoint>(imageLandmarks ?? throw new ArgumentNullException(nameof(imageLandmarks)));
+            var world = new List<SensingBodyPoint>(worldLandmarks ?? throw new ArgumentNullException(nameof(worldLandmarks)));
+            if (image.Count != LandmarkCount || world.Count != LandmarkCount)
+                throw new ArgumentException("Expected 33 image and world body landmarks.");
+            ImageLandmarks = image.AsReadOnly();
+            WorldLandmarks = world.AsReadOnly();
+        }
+    }
+
     /// <summary>One inference result, tied to an input frame. Empty detections are valid;
     /// expression scores are optional provider-named channels and never include raw pixels.</summary>
     public sealed class SensingFrame
@@ -77,6 +123,8 @@ namespace Vurst.PluginSdk
         public SensingGaze? LeftEyeGaze { get; }
         public SensingGaze? RightEyeGaze { get; }
         public bool HasFace => FaceLandmarks.Count > 0;
+        public SensedBody Body { get; }
+        public bool HasBody => Body != null;
         public SensingFrame(long sequence, double timestampSeconds, IEnumerable<SensingPoint> face,
             IEnumerable<KeyValuePair<string, float>> expressions, IEnumerable<SensedHand> hands)
             : this(sequence, timestampSeconds, face, expressions, hands, null, null, null) { }
@@ -84,6 +132,11 @@ namespace Vurst.PluginSdk
         public SensingFrame(long sequence, double timestampSeconds, IEnumerable<SensingPoint> face,
             IEnumerable<KeyValuePair<string, float>> expressions, IEnumerable<SensedHand> hands,
             SensingRotation? headRotation, SensingGaze? leftEyeGaze, SensingGaze? rightEyeGaze)
+            : this(sequence, timestampSeconds, face, expressions, hands, headRotation, leftEyeGaze, rightEyeGaze, null) { }
+
+        public SensingFrame(long sequence, double timestampSeconds, IEnumerable<SensingPoint> face,
+            IEnumerable<KeyValuePair<string, float>> expressions, IEnumerable<SensedHand> hands,
+            SensingRotation? headRotation, SensingGaze? leftEyeGaze, SensingGaze? rightEyeGaze, SensedBody body)
         {
             if (sequence < 0 || timestampSeconds < 0 || double.IsNaN(timestampSeconds) || double.IsInfinity(timestampSeconds))
                 throw new ArgumentException("Invalid source time or sequence.");
@@ -103,6 +156,7 @@ namespace Vurst.PluginSdk
                 throw new ArgumentException("Invalid head rotation.");
             if (faceCopy.Count == 0 && (headRotation.HasValue || leftEyeGaze.HasValue || rightEyeGaze.HasValue))
                 throw new ArgumentException("Face channels require a detected face.");
+            Body = body;
             HeadRotation = headRotation; LeftEyeGaze = leftEyeGaze; RightEyeGaze = rightEyeGaze;
             Sequence = sequence; TimestampSeconds = timestampSeconds;
             FaceLandmarks = faceCopy.AsReadOnly();
