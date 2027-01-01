@@ -6,5 +6,6 @@
   "unity": "6000.0",
   "author": {
     "name": "VURST Project"
-  }
+  },
+  "license": "MIT"
 }
