@@ -1,0 +1,5 @@
+{
+  "name": "Vurst.PluginSdk",
+  "rootNamespace": "Vurst.PluginSdk",
+  "noEngineReferences": true
+}

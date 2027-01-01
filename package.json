@@ -1,0 +1,10 @@
+{
+  "name": "com.vurst.plugin-sdk",
+  "version": "0.1.0-preview.1",
+  "displayName": "VURST Plugin SDK",
+  "description": "Typed service and ordered pipeline contracts for VURST.",
+  "unity": "6000.0",
+  "author": {
+    "name": "VURST Project"
+  }
+}
