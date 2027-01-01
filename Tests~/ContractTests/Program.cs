@@ -51,5 +51,22 @@ try { _ = new SensingGaze(1.01f,0); throw new Exception("invalid gaze accepted")
 try { _ = new SensingFrame(0,0,null,null,null,rotation,null,null); throw new Exception("pose without face accepted"); } catch (ArgumentException) {}
 try { _ = new SensingFrame(0,0,null,null,null,null,gaze,null); throw new Exception("gaze without face accepted"); } catch (ArgumentException) {}
 try { _ = new SensingFrame(0,0,new[]{new SensingPoint(0,0,0)},null,null,default(SensingRotation),null,null); throw new Exception("default rotation accepted"); } catch (ArgumentException) {}
-Console.WriteLine("19 SDK contract checks passed");
+Require(!empty.HasBody && !channels.HasBody && empty.Body == null, "legacy frames have no body");
+var imageBody = new SensingBodyPoint[SensedBody.LandmarkCount];
+var worldBody = new SensingBodyPoint[SensedBody.LandmarkCount];
+imageBody[(int)BodyLandmark.LeftShoulder] = new SensingBodyPoint(new SensingPoint(.3f,.4f,-.1f),.9f,.8f);
+worldBody[(int)BodyLandmark.LeftShoulder] = new SensingBodyPoint(new SensingPoint(-.15f,-.4f,.02f),.9f,null);
+var body = new SensedBody(imageBody,worldBody);
+imageBody[(int)BodyLandmark.LeftShoulder] = default;
+var withBody = new SensingFrame(10,4,null,null,null,null,null,null,body);
+Require(withBody.HasBody && !withBody.HasFace && withBody.Hands.Count == 0 &&
+    withBody.Body.ImageLandmarks[(int)BodyLandmark.LeftShoulder].Point.X == .3f &&
+    withBody.Body.WorldLandmarks[(int)BodyLandmark.LeftShoulder].Presence == null &&
+    (int)BodyLandmark.RightFootIndex == 32, "body independence, immutable landmarks and index order");
+try { _ = new SensedBody(new SensingBodyPoint[32],worldBody); throw new Exception("invalid body accepted"); } catch (ArgumentException) {}
+try { _ = new SensingBodyPoint(default,1.1f); throw new Exception("invalid visibility accepted"); } catch (ArgumentException) {}
+try { _ = new SensingBodyPoint(default,null,float.NaN); throw new Exception("invalid presence accepted"); } catch (ArgumentException) {}
+
+Console.WriteLine("24 SDK contract checks passed");
+
 static void Require(bool ok,string message) { if(!ok) throw new Exception(message); }
