@@ -4,3 +4,5 @@ Run contract checks: dotnet run --project Tests~/ContractTests/ContractTests.csp
 
 ## License
 MIT. See [LICENSE.md](LICENSE.md).
+
+The camera capability defines reusable device selection and immutable CPU RGBA8 frames, including orientation, sequence and monotonic timestamp.

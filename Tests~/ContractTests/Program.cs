@@ -20,5 +20,12 @@ try
     throw new Exception("failure swallowed");
 }
 catch (PipelineFailure e) { Require(e.StageId=="fault"&&e.Phase==PipelinePhase.Action&&e.InnerException is InvalidOperationException,"failure specificity"); }
-Console.WriteLine("5 SDK contract checks passed");
+var source = new byte[] { 1, 2, 3, 255 };
+var frame = new CameraFrame(1,1,90,true,7,1.25,source);
+source[0] = 9;
+Require(frame.Rgba[0] == 1 && frame.RotationDegrees == 90 && frame.VerticallyMirrored &&
+    frame.Sequence == 7 && frame.TimestampSeconds == 1.25, "camera immutable frame and metadata");
+try { _ = new CameraFrame(1,1,0,false,0,0,new byte[3]); throw new Exception("bad camera buffer accepted"); }
+catch (ArgumentException) {}
+Console.WriteLine("7 SDK contract checks passed");
 static void Require(bool ok,string message) { if(!ok) throw new Exception(message); }
